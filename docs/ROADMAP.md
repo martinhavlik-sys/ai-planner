@@ -2,6 +2,10 @@
 
 # Stav a bezpečné pokračovanie
 
+## Natívni AI asistenti · nový pracovný prúd
+
+[Technický plán a kritériá](AI-ASSISTANTS.md). Najprv izolovaný test Auth/vlastníctva a bezpečný zápis; potom API/MCP, nastavenia prístupov, história, hromadné operácie a reporting. Žiadne zavedenie do produkcie ani prenos existujúcich úloh bez samostatného schválenia.
+
 ## Implementované
 
 Lokálny workspace v5, migrácie a JSON zálohy; úlohy s viacerými osobami a blokmi; oddelenia, entity, projekty s edíciami/archívom; tabuľka, Kanban a reálny kalendár. V6 dopĺňa resize s clampom na polnoc, farby oddelení, natívny modal, oddelený druhý riadok projektu, responzívnu správu entít/projektov a dokumentáciu.
@@ -20,11 +24,11 @@ Supabase SQL schema/RLS pre čítanie, verejná konfigurácia, read-only REST fu
 - Zaviesť samostatne inštalovateľné komponentové/prehliadačové testy a CI. Dnešný Babel harness simuluje hooky a DOM handlery, nie skutočný prehliadač.
 - Manuálne overiť nové rozhranie v desktopovom a mobilnom prehliadači podľa DEPLOYMENT. Vizuálna kontrola v6 zatiaľ zostáva nevykonaná pre blokovanie browser nástroja pri vyčerpanom usage limite.
 
-Toto je odvodený technický backlog, nie prísľub konkrétnej ďalšej dodávky. Externé kalendáre, emaily, AI funkcie a reporting nie sú v tejto fáze implementované ani špecifikované.
+Toto je odvodený technický backlog, nie prísľub konkrétnej ďalšej dodávky. Externá synchronizácia a hostené AI funkcie zatiaľ nie sú zapnuté; stav lokálneho reportu a hosteného čítania treba overovať podľa konkrétneho pilotu.
 
 ## Známe limity
 
-Datalist má natívne správanie závislé od prehliadača. Neplatný nedokončený text blokuje uloženie; Escape obnoví predchádzajúci výber. Primárny presun blokov používa HTML drag/drop, jeho dotyková podpora nebola overená. Resize používa pointer udalosti, ale auto-scroll pri okraji nie je implementovaný. Pri veľmi krátkom bloku sú ovládacie prvky malé; klávesnica a formulár zostávajú dostupné alternatívy.
+Datalist má natívne správanie závislé od prehliadača. Neplatný nedokončený text blokuje uloženie; Escape obnoví predchádzajúci výber. Primárny presun blokov používa HTML drag/drop. Alternatívou bez ťahania je Detail úlohy → Časové bloky → Presunúť; mení sa iba vybraný blok, nie trvanie ani termín úlohy. Resize používa pointer udalosti, ale auto-scroll pri okraji nie je implementovaný. Pri veľmi krátkom bloku sú ovládacie prvky malé; klávesnica a formulár zostávajú dostupné alternatívy.
 
 Lokálne údaje sú viazané na doménu/profil prehliadača. Súbory exportu môžu obsahovať interné poznámky, emaily a fotografie. Zálohy neukladať do verejného repozitára. SQL legacy JSON sa nesmie bez kontroly naplniť klientskými alebo inými admin-only údajmi do tabuliek čitateľných členmi.
 
