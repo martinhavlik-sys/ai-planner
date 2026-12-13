@@ -53,3 +53,11 @@ Oficiálne podklady: [MCP Authorization](https://modelcontextprotocol.io/specifi
 - Čítacia kontrola hosteného TEST-u našla 3 politiky pre `tasks`, `profiles` a `workspace_members`, žiadna explicitne neodlišuje `client_id`. Dva overené pomocné predikáty `can_read_task` a `is_workspace_member` takú kontrolu takisto neobsahujú. Toto nie je kompletný audit ani dôkaz zneužiteľnosti, ale nepoužívame túto cestu na delegovaný prístup.
 - Existujúca relácia Supabase je na prihlásenie používateľa. Prístup asistenta je iný, krátkodobý, viazaný na Planner API, registrovaného klienta a jeden konkrétny odvolateľný grant. Do úložiska patrí iba odtlačok tokenu; token sa neposiela do Supabase Data API. API ešte vždy overuje aktuálny grant pred presunom. Viď [oddelenie OAuth klienta a používateľskej relácie v Supabase](https://supabase.com/docs/guides/auth/oauth-server/token-security).
 - Lokálny prototyp vytvorí a overí skúšobné prihlasovacie povolenie; OAuth autorizácia a trvalé úložisko tokenov sa tým nezapínajú. HTTP → SQL test používa toto skúšobné povolenie. Samostatne overený nesprávny adresát, cudzí klient, expirácia, odvolanie a zamietnutie bežného Supabase JWT. Sada: 133 PASS, 34 SKIP, 0 FAIL. Hostené rozhranie a živé prihlásenie zostávajú otvorené.
+
+
+## A1c · uloženie kódu a izolovaný hostený základ
+
+- Kód a plán sú v testovacej vetve `dot/ai-assistants-test`; cesta aplikácie nie je aktivovaná a schéma nevstupuje do automatického produkčného deployu.
+- Migrácia `planner_ai_assistant_isolated_test_foundation` je aplikovaná **len** v `ai-planner-test`. Zodpovedá `docs/sql/ai-assistant-tx-test.sql` s vytvorením testovacej roly NOLOGIN/NOBYPASSRLS pred schémou. Existujúce tabuľky a účty nie sú súčasťou migrácie. Overené: 4 tabuľky s RLS, prázdna schéma, bežní ani anonymní používatelia k nej nemajú prístup, pôvodné úlohy nedostali právo UPDATE. Aplikačný server zatiaľ nemá testovacie pripojenie.
+- Hostený test cez konektor neoveril prepnutie na vyhradenú rolu ani po nasadení. Ďalšia podmienka: skutočné obmedzené serverové pripojenie v TEST, bez service-role kľúča, a samostatný test cez live Auth. Zachovať zásadu neotvárať schému pre bežných používateľov kvôli testu.
+- Súkromný používateľský web je samostatný pilot bez pripojenia k novému zápisu. Živé nasadenie ani Vercel sa týmto committom nemenia.
