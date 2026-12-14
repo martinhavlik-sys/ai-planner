@@ -56,3 +56,17 @@ Oprava po teste: ťahanie myšou začne až po pohybe > 8 px a podržaní > 150 
 
 Zatiaľ neoverené: iPhone Safari na skutočnom zariadení, expirácia relácie po hodine, hromadný presun, fixné stretnutia (v DB nie je príznak),
 odkazy na e-mail/Basecamp v úlohe (v DB nie je stĺpec), správa členov a rolí v UI.
+
+## Bod 1 · spoľahlivosť (2026-12-14, commit 30c24e5)
+
+Lokálne (podvrhnuté API, `tests/browser/robust.mjs`): 14/14; pôvodné interakcie 22/22; logika 10/10 v pásmach UTC−11 až UTC+14.
+
+| Oblasť | Správanie | Overené naživo |
+| --- | --- | --- |
+| Relácia | obnova tokenu priebežne, po návrate do karty a po 401 (jeden bezpečný opakovaný pokus); výpadok siete reláciu neruší; zamietnutá obnova odhlási so správou | áno – stránka s vypršaným tokenom sa obnovila (platnosť 60 min) a načítala údaje |
+| Duplicity | jedno uloženie naraz; po výpadku siete overí, či úloha už vznikla; úloha bez bloku sa nevytvorí druhýkrát, ďalšie uloženie doplní blok | lokálne |
+| Súbežná úprava | konflikt namiesto prepísania; formulár ukáže, čo zmenil kolega, a doplní iba moje zmenené polia; voľba „Zahodiť moje a načítať aktuálnu“ | áno – kolega zmenil stav, A poznámku; v DB oboje, verzia 3 |
+| Časové pásmo | dnešok, čiara aktuálneho času a + podľa Europe/Bratislava; prechody na letný/zimný čas | lokálne (zariadenie v UTC+14) |
+
+Opravené chyby nájdené testami: odhlásenie pri výpadku siete počas obnovy; „Uložiť moje zmeny“ vracalo zmeny kolegu; po výpadku siete sa stratil čas bloku vo formulári.
+Bez zmeny DB. Trvalá ochrana proti duplicitám na úrovni databázy (unikátny kľúč požiadavky) príde s bodom 2.
