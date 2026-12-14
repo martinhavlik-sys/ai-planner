@@ -343,6 +343,12 @@ export default function PlannerPage() {
   const tasksByStatus = statuses.map(s => ({ status: s, tasks: visibleTasks.filter(t => t.status === s) }));
   const unplanned = visibleTasks.filter(t => !(data?.slots ?? []).some(s => s.taskId === t.id));
 
+  const viewSwitcher = (
+    <div className="lgSegment lgViewSeg" role="group" aria-label="Pohľad">
+      {(Object.keys(viewLabels) as DefaultView[]).map(v => <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}>{viewLabels[v]}</button>)}
+    </div>
+  );
+
   return (
     <div className="lgApp" data-mode={themeAttr} style={iosBrowser ? { ["--lg-browser-bar" as string]: "58px" } : undefined}>
       <header className="lgTop glass">
@@ -391,11 +397,9 @@ export default function PlannerPage() {
       <main className="lgMain">
         {screen === "Plocha" && !isAnalyst ? (<>
           <div className="lgToolbar">
-            <input className="lgSearch" type="search" value={query} placeholder="Hľadať úlohu, oddelenie alebo entitu" aria-label="Hľadať" onChange={e => setQuery(e.target.value)} />
+            <input className="lgSearch" type="search" value={query} placeholder="Hľadať úlohu alebo oddelenie" aria-label="Hľadať" onChange={e => setQuery(e.target.value)} />
             <button type="button" className="lgPill" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(v => !v)}>Filtre{deptFilter !== "all" || entityFilter !== "all" ? " •" : ""}</button>
-            <div className="lgSegment" role="group" aria-label="Pohľad">
-              {(Object.keys(viewLabels) as DefaultView[]).map(v => <button key={v} type="button" aria-pressed={view === v} onClick={() => setView(v)}>{viewLabels[v]}</button>)}
-            </div>
+            {view !== "Kalendar" ? viewSwitcher : null}
           </div>
           {filtersOpen ? (
             <div className="lgFilterRow glass">
@@ -406,7 +410,7 @@ export default function PlannerPage() {
           ) : null}
 
           {view === "Kalendar" ? (
-            <CalendarView tasks={visibleTasks} slots={visibleSlots} departments={departments} anchor={anchor} range={range} focusSlotId={focusSlotId}
+            <CalendarView leading={viewSwitcher} tasks={visibleTasks} slots={visibleSlots} departments={departments} anchor={anchor} range={range} focusSlotId={focusSlotId}
               canMove={t => canWrite(t, userId, role)} canCreate={canCreate(role)}
               onAnchor={d => { setAnchor(d); setFocusSlotId(null); }} onRange={setRange}
               onOpen={t => setSheet({ kind: "detail", taskId: t.id })} onCreateAt={(d, h) => openCreate(d, h)}

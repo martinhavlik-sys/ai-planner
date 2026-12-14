@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useRef, useState, type ReactNode, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
 import type { CloudTask, Department, RangeKey, Slot } from "./logic";
 import { blockBox, dayEndHour, dayLabel, dayStartHour, hourAtRatio, layoutDay, todayInTeamZone, zonedNow, rangeDays, shiftAnchor, snapStart, timeLabel, addDays, parseIso, mondayOf } from "./logic";
 
@@ -11,6 +11,8 @@ type Props = {
   onAnchor: (day: string) => void; onRange: (range: RangeKey) => void;
   onOpen: (task: CloudTask) => void; onCreateAt: (day: string, hour: number) => void;
   onMove: (slot: Slot, day: string, startHour: number) => void;
+  /** Prvok na začiatku lišty kalendára (prepínač pohľadov), aby mobil nemal ďalší riadok. */
+  leading?: ReactNode;
 };
 type Drag = { slot: Slot; task: CloudTask; pointerId: number; pointerType: string; x: number; y: number; grabOffset: number; startedAt: number; active: boolean; target: { day: string; start: number } | null };
 
@@ -112,16 +114,17 @@ export default function CalendarView(p: Props) {
   const monthCells = Array.from({ length: 42 }, (_, i) => addDays(gridStart, i));
 
   return (
-    <section className="lgCalendar" aria-label="Kalendár">
+    <section className={`lgCalendar${p.range === "1" ? " lgOneDay" : ""}`} aria-label="Kalendár">
       <div className="lgCalToolbar">
-        <div className="lgSegment" role="group" aria-label="Rozsah">
+        {p.leading}
+        <div className="lgSegment lgRangeSeg" role="group" aria-label="Rozsah">
           {rangeOptions.map(o => <button key={o.key} type="button" className={o.wide ? "lgWideOnly" : undefined} aria-pressed={p.range === o.key} onClick={() => p.onRange(o.key)}>{o.label}</button>)}
         </div>
         <div className="lgCalNav">
-          <button type="button" className="lgIconBtn" aria-label="Predchádzajúce obdobie" onClick={() => p.onAnchor(shiftAnchor(p.anchor, p.range, -1))}>‹</button>
+          <button type="button" className="lgIconBtn lgWideOnly" aria-label="Predchádzajúce obdobie" onClick={() => p.onAnchor(shiftAnchor(p.anchor, p.range, -1))}>‹</button>
           <button type="button" className="lgPill" onClick={() => p.onAnchor(today)}>Dnes</button>
-          <button type="button" className="lgIconBtn" aria-label="Nasledujúce obdobie" onClick={() => p.onAnchor(shiftAnchor(p.anchor, p.range, 1))}>›</button>
-          <button type="button" className="lgCalTitle" aria-expanded={monthOpen} onClick={() => setMonthOpen(v => !v)} title="Mesačný navigátor">{title}</button>
+          <button type="button" className="lgIconBtn lgWideOnly" aria-label="Nasledujúce obdobie" onClick={() => p.onAnchor(shiftAnchor(p.anchor, p.range, 1))}>›</button>
+          <button type="button" className="lgCalTitle lgWideOnly" aria-expanded={monthOpen} onClick={() => setMonthOpen(v => !v)} title="Mesačný navigátor">{title}</button>
         </div>
       </div>
       {p.range === "1" ? (

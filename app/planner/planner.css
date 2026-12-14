@@ -5,7 +5,7 @@
   --hairline: rgba(20, 32, 60, .12); --shadow: 0 1px 0 rgba(255,255,255,.7) inset, 0 10px 30px -12px rgba(25, 40, 80, .28);
   --text: #121826; --muted: #4d586b; --accent: #2f5bd3; --accent-ink: #fff; --danger: #c0352b; --focus: #2f5bd3;
   --grid: rgba(20, 32, 60, .08); --grid-strong: rgba(20, 32, 60, .16); --today: rgba(47, 91, 211, .07);
-  --radius: 18px; --radius-sm: 12px;
+  --radius: 18px; --radius-sm: 12px; --surface: #f6f8fc;
   min-height: 100dvh; color: var(--text);
   font: 15px/1.45 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   background:
@@ -24,7 +24,7 @@
   --glass: rgba(28, 34, 48, .62); --glass-strong: rgba(30, 37, 52, .92); --glass-edge: rgba(255, 255, 255, .10);
   --hairline: rgba(255, 255, 255, .12); --shadow: 0 1px 0 rgba(255,255,255,.06) inset, 0 12px 34px -14px rgba(0, 0, 0, .7);
   --text: #eef2fa; --muted: #aab4c6; --accent: #7fa2ff; --accent-ink: #0b1020; --danger: #ff8a80; --focus: #9db8ff;
-  --grid: rgba(255, 255, 255, .07); --grid-strong: rgba(255, 255, 255, .14); --today: rgba(127, 162, 255, .10);
+  --grid: rgba(255, 255, 255, .07); --grid-strong: rgba(255, 255, 255, .14); --today: rgba(127, 162, 255, .10); --surface: #1b2130;
   background: radial-gradient(1100px 700px at 8% -10%, var(--bg-b), transparent 60%), radial-gradient(900px 600px at 110% 10%, var(--bg-c), transparent 55%), linear-gradient(180deg, var(--bg-a), #0a0e16);
 }
 .lgApp *, .lgApp *::before, .lgApp *::after { box-sizing: border-box; }
@@ -50,7 +50,7 @@
 .lgPill:disabled { opacity: .55; cursor: default; }
 .lgIconBtn { width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--hairline); background: var(--glass-strong); cursor: pointer; font-size: 20px; line-height: 1; padding: 0; display: inline-grid; place-items: center; }
 .lgApp .lgLinkBtn { background: none; border: 0; color: var(--accent); cursor: pointer; padding: 4px 2px; font-weight: 600; text-align: left; }
-.lgSegment { display: inline-flex; padding: 3px; gap: 2px; border-radius: 999px; background: var(--grid); border: 1px solid var(--hairline); flex-wrap: wrap; }
+.lgSegment { display: inline-flex; padding: 3px; gap: 2px; border-radius: 999px; background: var(--grid); border: 1px solid var(--hairline); flex-wrap: nowrap; white-space: nowrap; flex: none; }
 .lgSegment button { border: 0; background: transparent; border-radius: 999px; padding: 6px 12px; cursor: pointer; min-height: 32px; color: var(--muted); }
 .lgSegment button[aria-pressed="true"] { background: var(--glass-strong); color: var(--text); font-weight: 600; box-shadow: 0 1px 4px rgba(0,0,0,.12); }
 .lgSpacer { flex: 1; }
@@ -107,7 +107,8 @@
 
 /* Kalendár */
 .lgCalendar { display: grid; gap: 8px; position: relative; }
-.lgCalToolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.lgCalToolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.lgCalNav { margin-left: auto; }
 .lgCalNav { display: flex; align-items: center; gap: 6px; }
 .lgCalTitle { border: 0; background: none; font-weight: 700; font-size: 16px; cursor: pointer; padding: 6px 8px; border-radius: 10px; }
 .lgCalTitle:hover { background: var(--grid); }
@@ -127,11 +128,11 @@
 .lgMonthGrid .isToday { background: var(--accent); color: var(--accent-ink); font-weight: 700; }
 .lgCalScroll { overflow: auto; max-height: calc(100dvh - 250px); min-height: 360px; border-radius: var(--radius); border: 1px solid var(--glass-edge); background: var(--glass-strong); box-shadow: var(--shadow); overscroll-behavior: contain; }
 .lgCalGrid { display: grid; grid-template-rows: 42px 896px; min-width: 100%; }
-.lgCalCorner, .lgCalHead { position: sticky; top: 0; z-index: 6; background: var(--glass-strong); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); border-bottom: 1px solid var(--grid-strong); }
+.lgCalCorner, .lgCalHead { position: sticky; top: 0; z-index: 6; background: var(--surface); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); border-bottom: 1px solid var(--grid-strong); }
 .lgCalCorner { left: 0; z-index: 7; }
 .lgCalHead { display: grid; place-items: center; font-size: 13px; font-weight: 600; color: var(--muted); border-left: 1px solid var(--grid); }
 .lgCalHead.isToday { color: var(--accent); }
-.lgHourAxis { position: sticky; left: 0; z-index: 4; background: var(--glass-strong); }
+.lgHourAxis { position: sticky; left: 0; z-index: 4; background: var(--surface); }
 .lgHourAxis span { position: absolute; right: 8px; transform: translateY(-50%); font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .lgHourAxis span:first-child { transform: none; }
 .lgDayCol { position: relative; border-left: 1px solid var(--grid); cursor: copy; touch-action: pan-x pan-y; }
@@ -256,13 +257,20 @@
   .lgBottomBar button svg { display: block; }
   .lgBottomBar button[aria-pressed="true"] { color: var(--accent); background: var(--glass-strong); }
   .lgBottomBar .lgFab { justify-self: center; width: 54px; height: 54px; min-height: 0; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-size: 28px; font-weight: 400; box-shadow: 0 8px 20px -6px var(--accent); }
-  .lgCalScroll { max-height: calc(100dvh - 290px - env(safe-area-inset-bottom)); }
-  .lgWideOnly { display: none; }
-  .lgCalToolbar { flex-wrap: nowrap; }
-  .lgCalNav { gap: 4px; }
-  .lgCalTitle { font-size: 14px; padding: 4px; }
-  .lgToolbar .lgSegment { order: 3; }
-  .lgSearch { flex-basis: 200px; }
+  /* Mobil: jeden deň (bez prepínača rozsahu), dátum ukazuje pás dní; pohľady a Dnes v jednom riadku. */
+  .lgWideOnly, .lgRangeSeg { display: none !important; }
+  .lgCalToolbar { flex-wrap: nowrap; gap: 8px; }
+  .lgCalNav { gap: 4px; flex: none; }
+  .lgToolbar { flex-wrap: wrap; }
+  .lgToolbar .lgViewSeg { order: 3; }
+  .lgSearch { flex: 1 1 150px; min-width: 0; }
+  .lgSegment button { padding: 6px 11px; }
+  .lgViewSeg { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+  .lgDayStrip button { padding: 4px 0; }
+  /* jeden deň: dátum je v páse dní, hlavička stĺpca sa neopakuje */
+  .lgOneDay .lgCalCorner, .lgOneDay .lgCalHead { display: none; }
+  .lgOneDay .lgCalGrid { grid-template-rows: 896px; }
+  .lgCalScroll { max-height: none; height: calc(100dvh - 330px - env(safe-area-inset-top) - env(safe-area-inset-bottom) - var(--lg-browser-bar)); min-height: 300px; }
   .lgSheetBackdrop { align-items: flex-end; }
   .lgSheet { height: auto; max-height: 92dvh; border-radius: var(--radius) var(--radius) 0 0; width: 100%; animation-name: lgUp; }
   @keyframes lgUp { from { transform: translateY(30px); opacity: 0; } }
