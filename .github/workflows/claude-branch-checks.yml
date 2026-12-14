@@ -1,0 +1,42 @@
+name: Claude branch checks
+on:
+  push:
+    branches: ['claude/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.19.0
+          run_install: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Testy, typecheck a statický TEST build
+        shell: bash
+        env:
+          CLOUDFLARE_TEST_EXPORT: '1'
+          CLOUD_PLANNER_LOCAL: '1'
+        run: |
+          set -o pipefail
+          status=0
+          for step in "pnpm test" "pnpm typecheck" "pnpm build"; do
+            echo "::group::$step"
+            if ! $step 2>&1 | tee step.log; then
+              status=1
+              # Chyby do anotácií (čitateľné aj cez verejné API check-runs).
+              grep -E "error|Error|✖|not ok|Failed" step.log | head -40 | while IFS= read -r line; do echo "::error title=$step::${line:0:900}"; done
+              tail -c 3500 step.log | sed 's/%/%25/g' | awk 'BEGIN{ORS="%0A"} {print}' | sed "s/^/::error title=$step (koniec logu)::/"; echo
+            fi
+            echo "::endgroup::"
+          done
+          test -f out/planner/index.html && echo "::notice title=build::out/planner/index.html vytvorené"
+          exit $status
