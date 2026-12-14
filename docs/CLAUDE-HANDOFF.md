@@ -6,7 +6,7 @@ Claude spravuje dizajn, implementáciu, QA a technické nasadenia. Dot pomáha p
 
 ## Čo už bolo odsúhlasené a čo sa môže meniť
 
-Majiteľovi sa páči smer reportu zo súkromného dizajnového prototypu. Nasledujúce pravidlá zachovávajú rozloženie a správanie, ktoré sme spolu prešli. Liquid Glass, farby, písmo, typ kariet, rohy, tieňovanie a vizuálny štýl sú v kompetencii Clauda. Nech sklo neuberá čitateľnosť; údaje a formuláre majú mať dostatočný kontrast. Používateľ má osobitne súkromný klikateľný náhľad s ukážkovými dátami, nie verejnú závislosť repozitára.
+Majiteľovi sa páči smer reportu zo súkromného dizajnového prototypu. Nasledujúce pravidlá zachovávajú rozloženie a správanie, ktoré sme spolu prešli. Liquid Glass, farby, písmo, typ kariet, rohy, tieňovanie a vizuálny štýl sú v kompetencii Clauda. Nech sklo neuberá čitateľnosť; údaje a formuláre majú mať dostatočný kontrast. [Referenčný klikateľný prototyp](reference/planner-ux-preview.html) v tejto vetve je samostatný HTML súbor s vymyslenými dátami. Otvor ho lokálne v prehliadači; netreba inštaláciu ani klonovať konfiguráciu hostingu. Plocha, Report, svetlý/tmavý režim a formulár slúžia na vizuálne porovnanie; nie sú to produkčné komponenty ani overenie zápisu.
 
 ### Plocha a kalendár
 
