@@ -11,9 +11,10 @@ test('čas sa zobrazuje celý', () => {
 });
 
 test('+ predvyplní najbližší nasledujúci polhodinový čas', () => {
-  assert.deepEqual(L.nextHalfHour(new Date(2026, 11, 14, 9, 7)), { day: '2026-12-14', startHour: 9.5 });
-  assert.deepEqual(L.nextHalfHour(new Date(2026, 11, 14, 9, 30)), { day: '2026-12-14', startHour: 10 });
-  assert.deepEqual(L.nextHalfHour(new Date(2026, 11, 14, 23, 40)), { day: '2026-12-15', startHour: 6 });
+  // Bratislava je v decembri UTC+1: 08:07Z = 9:07 miestneho času, bez ohľadu na pásmo zariadenia.
+  assert.deepEqual(L.nextHalfHour(new Date(Date.UTC(2026, 11, 14, 8, 7))), { day: '2026-12-14', startHour: 9.5 });
+  assert.deepEqual(L.nextHalfHour(new Date(Date.UTC(2026, 11, 14, 8, 30))), { day: '2026-12-14', startHour: 10 });
+  assert.deepEqual(L.nextHalfHour(new Date(Date.UTC(2026, 11, 14, 22, 40))), { day: '2026-12-15', startHour: 6 });
 });
 
 test('presun zarovná na 30 minút a nemení trvanie', () => {
@@ -64,4 +65,33 @@ test('prstencový graf a validácia formulára', () => {
   assert.match(L.validateDraft({ ...d, start: '16' }), /16:00/);
   assert.equal(L.validateDraft({ ...d, day: '', start: '' }), '');
   assert.equal(L.sameDraft(d, { ...d }), true);
+});
+
+test('časové pásmo tímu a prechod na letný čas', () => {
+  // 23:30Z 14. 12. je v Bratislave už 15. 12. 00:30
+  assert.deepEqual(L.zonedNow(new Date(Date.UTC(2026, 11, 14, 23, 30))), { day: '2026-12-15', hour: 0.5 });
+  // letný čas: 28. 3. 2027 o 02:00 skočí na 03:00 (01:30Z = 03:30 SELČ)
+  assert.deepEqual(L.zonedNow(new Date(Date.UTC(2027, 2, 28, 0, 30))), { day: '2027-03-28', hour: 1.5 });
+  assert.deepEqual(L.zonedNow(new Date(Date.UTC(2027, 2, 28, 1, 30))), { day: '2027-03-28', hour: 3.5 });
+  // zimný čas: 31. 10. 2027 o 03:00 späť na 02:00
+  assert.deepEqual(L.zonedNow(new Date(Date.UTC(2027, 9, 31, 0, 30))), { day: '2027-10-31', hour: 2.5 });
+  assert.deepEqual(L.zonedNow(new Date(Date.UTC(2027, 9, 31, 1, 30))), { day: '2027-10-31', hour: 2.5 });
+  // dátumová aritmetika cez prechody nestratí ani nezdvojí deň
+  assert.equal(L.addDays('2027-03-27', 1), '2027-03-28'); assert.equal(L.addDays('2027-03-28', 1), '2027-03-29');
+  assert.equal(L.addDays('2027-10-30', 2), '2027-11-01');
+  assert.deepEqual(L.rangeDays('2027-03-29', '7'), ['2027-03-29', '2027-03-30', '2027-03-31', '2027-04-01', '2027-04-02', '2027-04-03', '2027-04-04']);
+  assert.equal(L.mondayOf('2027-03-28'), '2027-03-22');
+  assert.equal(L.shiftAnchor('2027-10-31', '1', 1), '2027-11-01');
+});
+
+test('konflikt: zlúčenie mojich a cudzích zmien', () => {
+  const base = { title: 'A', day: '2026-12-14', start: '09:00', duration: 1, departmentId: 1, entityId: null, status: 'Dnes', priority: 'Stredna', dueDate: '', note: 'x', sharedWithTeam: false, checklist: [] };
+  const latest = { ...base, status: 'Caka', start: '10:00' };     // kolega zmenil stav a čas
+  const mine = { ...base, note: 'moja' };                          // ja poznámku
+  const { merged, mineChanged } = L.mergeDraft(latest, mine, base);
+  assert.equal(merged.status, 'Caka'); assert.equal(merged.start, '10:00'); assert.equal(merged.note, 'moja');
+  assert.deepEqual(mineChanged, ['poznámka']);
+  assert.deepEqual(L.changedFields(base, latest), ['pracovný blok', 'stav']);
+  // to isté pole: platí moja hodnota (vedomá voľba)
+  assert.equal(L.mergeDraft({ ...base, note: 'kolega' }, mine, base).merged.note, 'moja');
 });

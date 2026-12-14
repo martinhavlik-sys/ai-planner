@@ -30,11 +30,14 @@ export function Sheet({ title, onBack, children, footer }: { title: string; onBa
 
 const durations = [0.25, 0.5, 0.75, 1, 1.5, 2, 2.5, 3, 4, 5, 6, 8];
 
-export function TaskForm({ mode, initial, departments, entities, canShare, busy, error, onSave, onClose, onArchive }: {
+export function TaskForm({ mode, initial, start, departments, entities, canShare, busy, error, onSave, onClose, onArchive, conflict, onTakeLatest }: {
   mode: "create" | "edit"; initial: TaskDraft; departments: Department[]; entities: Entity[]; canShare: boolean; busy: boolean; error: string;
   onSave: (draft: TaskDraft) => void; onClose: () => void; onArchive?: () => void;
+  conflict?: { changed: string[]; mine: string[] } | null; onTakeLatest?: () => void;
+  /** Počiatočný obsah formulára, ak sa líši od východiskovej verzie (napr. po zlúčení pri konflikte). */
+  start?: TaskDraft;
 }) {
-  const [draft, setDraft] = useState<TaskDraft>(initial);
+  const [draft, setDraft] = useState<TaskDraft>(start ?? initial);
   const [extended, setExtended] = useState(mode === "edit");
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [localError, setLocalError] = useState("");
@@ -87,6 +90,17 @@ export function TaskForm({ mode, initial, departments, entities, canShare, busy,
           <button type="submit" form="lgTaskForm" className="lgPill isPrimary" disabled={busy}>{busy ? "Ukladám…" : "Uložiť"}</button>
         </div>
       )}>
+      {conflict ? (
+        <div className="lgConflict" role="alert">
+          <strong>Úlohu medzitým zmenil niekto iný.</strong>
+          <p>{conflict.changed.length ? `Zmenené: ${conflict.changed.join(", ")}.` : "Zmenila sa jej verzia."} Nič sa neprepísalo.</p>
+          <p>{conflict.mine.length ? `Formulár teraz ukazuje aktuálnu verziu a vaše zmeny (${conflict.mine.join(", ")}). Ak ste menili to isté pole, platí vaša hodnota.` : "Formulár ukazuje aktuálnu verziu."}</p>
+          <div className="lgActions">
+            <button type="button" className="lgPill" onClick={onTakeLatest} disabled={busy}>Zahodiť moje a načítať aktuálnu</button>
+            <button type="submit" form="lgTaskForm" className="lgPill isPrimary" disabled={busy}>Uložiť moje zmeny</button>
+          </div>
+        </div>
+      ) : null}
       <form id="lgTaskForm" className="lgForm" onSubmit={submit} noValidate>
         <label>Predmet<input value={draft.title} maxLength={300} placeholder="Napr. Príprava newslettera" onChange={e => set("title", e.target.value)} autoFocus /></label>
         {!extended ? (<>

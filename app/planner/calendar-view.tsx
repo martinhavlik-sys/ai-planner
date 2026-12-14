@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
 import type { CloudTask, Department, RangeKey, Slot } from "./logic";
-import { blockBox, dayEndHour, dayLabel, dayStartHour, hourAtRatio, isoDate, layoutDay, rangeDays, shiftAnchor, snapStart, timeLabel, addDays, parseIso, mondayOf } from "./logic";
+import { blockBox, dayEndHour, dayLabel, dayStartHour, hourAtRatio, layoutDay, todayInTeamZone, zonedNow, rangeDays, shiftAnchor, snapStart, timeLabel, addDays, parseIso, mondayOf } from "./logic";
 
 type Props = {
   tasks: CloudTask[]; slots: Slot[]; departments: Department[];
@@ -20,7 +20,7 @@ const monthNames = ["január", "február", "marec", "apríl", "máj", "jún", "j
 
 export default function CalendarView(p: Props) {
   const days = rangeDays(p.anchor, p.range);
-  const today = isoDate(new Date());
+  const [today, setToday] = useState(() => todayInTeamZone());
   const [drag, setDrag] = useState<Drag | null>(null);
   const dragRef = useRef<Drag | null>(null);
   const longPress = useRef<number | null>(null);
@@ -30,7 +30,7 @@ export default function CalendarView(p: Props) {
   const [nowHour, setNowHour] = useState<number | null>(null);
 
   useEffect(() => {
-    const tick = () => { const d = new Date(); setNowHour(d.getHours() + d.getMinutes() / 60); };
+    const tick = () => { const z = zonedNow(new Date()); setNowHour(z.hour); setToday(z.day); };
     tick(); const t = window.setInterval(tick, 60_000); return () => window.clearInterval(t);
   }, []);
   // Po otvorení posunúť na aktuálny čas, resp. na zvýraznený blok.

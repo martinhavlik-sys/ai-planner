@@ -55,11 +55,22 @@ export function hoursLabel(hours: number): string {
   return `${String(v).replace(".", ",")} h`;
 }
 
-/** Najbližší nasledujúci polhodinový čas (9:07 → 9:30, 9:30 → 10:00). */
-export function nextHalfHour(now: Date): { day: string; startHour: number } {
-  const minutes = now.getHours() * 60 + now.getMinutes();
+/** Časové pásmo tímu: dnešok, aktuálny čas a bloky sa počítajú v ňom, nie v pásme zariadenia. */
+export const teamTimeZone = "Europe/Bratislava";
+/** Kalendárny deň a hodina (desatinne) okamihu `at` v pásme `tz`. Funguje aj cez prechod na letný čas. */
+export function zonedNow(at: Date, tz = teamTimeZone): { day: string; hour: number } {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(at).map(p => [p.type, p.value]));
+  return { day: `${parts.year}-${parts.month}-${parts.day}`, hour: Number(parts.hour) + Number(parts.minute) / 60 };
+}
+export function todayInTeamZone(at = new Date()): string { return zonedNow(at).day; }
+
+/** Najbližší nasledujúci polhodinový čas v pásme tímu (9:07 → 9:30, 9:30 → 10:00). */
+export function nextHalfHour(at: Date): { day: string; startHour: number } {
+  const z = zonedNow(at);
+  const minutes = Math.round(z.hour * 60);
   let next = Math.floor(minutes / 30) * 30 + 30;
-  let day = isoDate(now);
+  let day = z.day;
   if (next > 23.5 * 60) { next = dayStartHour * 60 + 0; day = addDays(day, 1); }
   return { day, startHour: next / 60 };
 }
@@ -193,4 +204,26 @@ export function plural(n: number, one: string, few: string, many: string): strin
 export function timeOptions(current = ""): string[] {
   const list = Array.from({ length: 48 }, (_, i) => timeLabel(i / 2));
   return current && !list.includes(current) && parseTime(current) !== null ? [...list, current].sort() : list;
+}
+
+const fieldLabels: [keyof TaskDraft | "block", string][] = [["title", "predmet"], ["block", "pracovný blok"], ["departmentId", "oddelenie"], ["entityId", "entita"],
+  ["status", "stav"], ["priority", "priorita"], ["dueDate", "termín dokončenia"], ["note", "poznámka"], ["checklist", "kontrolný zoznam"], ["sharedWithTeam", "zdieľanie"]];
+/** Ktoré polia sa líšia medzi dvoma verziami úlohy (na vysvetlenie konfliktu). */
+export function changedFields(a: TaskDraft, b: TaskDraft): string[] {
+  return fieldLabels.filter(([k]) => k === "block"
+    ? a.day !== b.day || a.start !== b.start || a.duration !== b.duration
+    : JSON.stringify(a[k]) !== JSON.stringify(b[k])).map(([, label]) => label);
+}
+
+/** Zlúčenie pri konflikte: polia, ktoré som zmenil oproti svojej východiskovej verzii, platia moje;
+ *  všetko ostatné sa prevezme z aktuálnej verzie (zmeny kolegu sa nevrátia). Blok sa berie ako celok. */
+export function mergeDraft(latest: TaskDraft, mine: TaskDraft, base: TaskDraft): { merged: TaskDraft; mineChanged: string[] } {
+  const merged: TaskDraft = { ...latest };
+  const pick = <K extends keyof TaskDraft>(k: K) => { merged[k] = mine[k]; };
+  const blockChanged = mine.day !== base.day || mine.start !== base.start || mine.duration !== base.duration;
+  if (blockChanged) { pick("day"); pick("start"); pick("duration"); }
+  for (const k of ["title", "departmentId", "entityId", "status", "priority", "dueDate", "note", "checklist", "sharedWithTeam"] as const) {
+    if (JSON.stringify(mine[k]) !== JSON.stringify(base[k])) pick(k);
+  }
+  return { merged, mineChanged: changedFields(base, mine) };
 }

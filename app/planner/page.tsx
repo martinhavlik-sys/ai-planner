@@ -3,7 +3,7 @@
 import "./planner.css";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import type { CloudTask, DefaultView, RangeKey, Slot, SummaryRow, TaskDraft } from "./logic";
-import { buildAgenda, canCreate, canWrite, dayLabel, draftFromTask, isoDate, matchesQuery, nextHalfHour, priorityLabels, roleLabels, statusLabels, statuses, timeLabel } from "./logic";
+import { buildAgenda, changedFields, mergeDraft, todayInTeamZone, canCreate, canWrite, dayLabel, draftFromTask, isoDate, matchesQuery, nextHalfHour, priorityLabels, roleLabels, statusLabels, statuses, timeLabel } from "./logic";
 import type { CloudData, Session } from "./api";
 import { PlannerError, archiveTask, configuration, createTask, freshSession, loadData, moveSlot, reportSummary, signIn, signOut, storedSession, updateTask } from "./api";
 import CalendarView from "./calendar-view";
@@ -14,14 +14,14 @@ type Theme = "light" | "dark" | "system";
 type Screen = "Plocha" | "Report";
 type SheetState = { kind: "detail"; taskId: number } | { kind: "create"; draft: TaskDraft } | { kind: "edit"; taskId: number } | null;
 type Undo = { slotId: number; day: string; startHour: number; label: string } | null;
+type Conflict = { taskId: number; changed: string[]; mine: string[] } | null;
 
 const viewLabels: Record<DefaultView, string> = { Kalendar: "Kalendár", Tabulka: "Tabuľka", Kanban: "Kanban" };
 function readPref(key: string): string | null { try { return window.localStorage.getItem(key); } catch { return null; } }
 function writePref(key: string, value: string) { try { window.localStorage.setItem(key, value); } catch { /* bez úložiska */ } }
-function monthRange(today = new Date()): { from: string; to: string } {
-  const from = isoDate(new Date(today.getFullYear(), today.getMonth(), 1));
-  const to = isoDate(new Date(today.getFullYear(), today.getMonth() + 1, 0));
-  return { from, to };
+function monthRange(): { from: string; to: string } {
+  const [y, m] = todayInTeamZone().split("-").map(Number);
+  return { from: isoDate(new Date(y, m - 1, 1, 12)), to: isoDate(new Date(y, m, 0, 12)) };
 }
 function blankDraft(day = "", startHour: number | null = null): TaskDraft {
   return { title: "", day, start: startHour === null ? "" : timeLabel(startHour), duration: 0.5, departmentId: null, entityId: null,
@@ -41,7 +41,7 @@ export default function PlannerPage() {
   const [view, setView] = useState<DefaultView>("Kalendar");
   const [defaultView, setDefaultView] = useState<DefaultView>("Kalendar");
   const [range, setRange] = useState<RangeKey>("5");
-  const [anchor, setAnchor] = useState(() => isoDate(new Date()));
+  const [anchor, setAnchor] = useState(() => todayInTeamZone());
   const [focusSlotId, setFocusSlotId] = useState<number | null>(null);
   const [query, setQuery] = useState("");
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -51,6 +51,11 @@ export default function PlannerPage() {
   const [sheet, setSheet] = useState<SheetState>(null);
   const [busy, setBusy] = useState(false);
   const [sheetError, setSheetError] = useState("");
+  const [conflict, setConflict] = useState<Conflict>(null);
+  const [editBase, setEditBase] = useState<TaskDraft | null>(null);
+  const [formKey, setFormKey] = useState(0);
+  const [formStart, setFormStart] = useState<TaskDraft | null>(null);
+  const saving = useRef(false);
   const [reportFilters, setReportFilters] = useState<ReportFilters>(() => ({ ...monthRange(), onlyCompleted: false, departmentId: "all", entityId: "all" }));
   const [summary, setSummary] = useState<SummaryRow[] | null>(null);
   const [summaryError, setSummaryError] = useState("");
@@ -88,26 +93,49 @@ export default function PlannerPage() {
     return e.message;
   }, []);
 
-  const withSession = useCallback(async (): Promise<Session> => {
-    if (!session) throw new PlannerError("Prihláste sa.", "auth");
-    const next = await freshSession(session);
-    if (next !== session) setSession(next);
-    return next;
-  }, [session]);
+  // Vždy aktuálna relácia (aj v spätných volaniach), aby sa obnovený token nestratil medzi požiadavkami.
+  const sessionRef = useRef<Session | null>(null);
+  useEffect(() => { sessionRef.current = session; }, [session]);
+  /** Spustí volanie s platnou reláciou. Ak JWT vyprší medzi kontrolou a požiadavkou (napr. po uspaní zariadenia),
+   *  obnoví ho raz a požiadavku zopakuje; 401 znamená, že server ju nevykonal, takže opakovanie je bezpečné. */
+  const run = useCallback(async <T,>(fn: (s: Session) => Promise<T>): Promise<T> => {
+    const current = sessionRef.current;
+    if (!current) throw new PlannerError("Prihláste sa.", "auth");
+    let s = await freshSession(current);
+    if (s !== current) { sessionRef.current = s; setSession(s); }
+    try { return await fn(s); }
+    catch (e) {
+      if (!(e instanceof PlannerError) || e.kind !== "auth") throw e;
+      s = await freshSession(s, true);
+      sessionRef.current = s; setSession(s);
+      return fn(s);
+    }
+  }, []);
+
+  // Relácia sa obnovuje priebežne a hneď po návrate do karty (napr. po uspaní telefónu), nie až pri prvom kliknutí.
+  const signedInUser = session?.userId;
+  useEffect(() => {
+    if (!signedInUser) return;
+    const check = () => { void run(async s => s).catch(e => { if (e instanceof PlannerError && e.kind === "auth") setMessage(handleError(e)); }); };
+    const timer = window.setInterval(check, 60_000);
+    const onVisible = () => { if (document.visibilityState === "visible") check(); };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("online", check);
+    return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", onVisible); window.removeEventListener("online", check); };
+  }, [signedInUser, run, handleError]);
 
   const reload = useCallback(async (preferred?: string) => {
     setLoading(true);
     try {
-      const s = await withSession();
-      const next = await loadData(s, preferred ?? data?.membership.workspaceId);
+      const next = await run(s => loadData(s, preferred ?? data?.membership.workspaceId));
       setData(next);
-      const userView = readPref(`ai-planner-default-view:${s.userId}`) as DefaultView | null;
+      const userView = readPref(`ai-planner-default-view:${sessionRef.current?.userId ?? ""}`) as DefaultView | null;
       const dv = userView && userView in viewLabels ? userView : "Kalendar";
       setDefaultView(dv);
       if (next.membership.role === "analyst") setScreen("Report");
     } catch (e) { setMessage(handleError(e)); }
     finally { setLoading(false); }
-  }, [withSession, data?.membership.workspaceId, handleError]);
+  }, [run, data?.membership.workspaceId, handleError]);
 
   // Po prihlásení načítať údaje a otvoriť predvolený pohľad.
   const loadedFor = useRef<string | null>(null);
@@ -132,12 +160,12 @@ export default function PlannerPage() {
     let cancelled = false;
     setSummaryLoading(true); setSummaryError("");
     void (async () => {
-      try { const s = await withSession(); const rows = await reportSummary(s, data.membership.workspaceId, reportFilters.from, reportFilters.to); if (!cancelled) setSummary(rows); }
+      try { const rows = await run(s => reportSummary(s, data.membership.workspaceId, reportFilters.from, reportFilters.to)); if (!cancelled) setSummary(rows); }
       catch (e) { if (!cancelled) setSummaryError(handleError(e)); }
       finally { if (!cancelled) setSummaryLoading(false); }
     })();
     return () => { cancelled = true; };
-  }, [data, screen, isAnalyst, reportFilters.from, reportFilters.to, withSession, handleError]);
+  }, [data, screen, isAnalyst, reportFilters.from, reportFilters.to, run, handleError]);
 
   const visibleTasks = useMemo(() => (data?.tasks ?? []).filter(t =>
     matchesQuery(t, query, data?.departments ?? [], data?.entities ?? []) &&
@@ -172,36 +200,81 @@ export default function PlannerPage() {
     return (data?.slots ?? []).filter(s => s.taskId === taskId).sort((a, b) => a.day.localeCompare(b.day) || a.startHour - b.startHour)[0];
   }
 
+  function openEdit(taskId: number) {
+    const task = data?.tasks.find(t => t.id === taskId); if (!task) return;
+    setSheetError(""); setConflict(null); setFormStart(null); setEditBase(draftFromTask(task, firstSlot(taskId))); setFormKey(k => k + 1);
+    setSheet({ kind: "edit", taskId });
+  }
+
   async function saveDraft(draft: TaskDraft) {
-    if (!data || !sheet) return;
-    setBusy(true); setSheetError("");
+    if (!data || !sheet || saving.current) return;          // jedno uloženie naraz (dvojklik, Enter + klik)
+    saving.current = true; setBusy(true); setSheetError("");
+    const w = data.membership.workspaceId;
     try {
-      const s = await withSession();
-      const w = data.membership.workspaceId;
       if (sheet.kind === "create") {
-        const { task, slot } = await createTask(s, w, draft);
+        const known = new Set(data.tasks.map(t => t.id));
+        let result: Awaited<ReturnType<typeof createTask>>;
+        try { result = await run(s => createTask(s, w, draft)); }
+        catch (e) {
+          if (!(e instanceof PlannerError) || e.kind !== "network") throw e;
+          // Spojenie vypadlo: úloha sa mohla na serveri uložiť. Pred ďalším pokusom over, či už neexistuje.
+          const fresh = await run(s => loadData(s, w));
+          setData(fresh);
+          const saved = fresh.tasks.find(t => !known.has(t.id) && t.createdBy === sessionRef.current?.userId && t.title === draft.title.trim());
+          if (!saved) throw e;
+          const hasSlot = fresh.slots.some(x => x.taskId === saved.id);
+          if (draft.day && !hasSlot) {
+            // Formulár si ponechá zadaný dátum a čas, aby ďalšie uloženie doplnilo blok.
+            setEditBase(draft); setFormStart(null); setFormKey(k => k + 1); setSheet({ kind: "edit", taskId: saved.id });
+            setSheetError("Spojenie vypadlo, úloha sa však uložila. Blok v kalendári zatiaľ nie – skontrolujte čas a uložte znova.");
+          } else { setSheet(null); notify("Úloha bola uložená (spojenie na chvíľu vypadlo, druhá kópia nevznikla)."); }
+          return;
+        }
+        const { task, slot, slotError } = result;
         setData(d => d ? { ...d, tasks: [...d.tasks, task], slots: slot ? [...d.slots, slot] : d.slots } : d);
+        if (slotError) {
+          // Úloha existuje: ďalší pokus už len doplní blok, nevytvorí druhú úlohu.
+          setEditBase(draft); setFormStart(null); setFormKey(k => k + 1); setSheet({ kind: "edit", taskId: task.id });
+          setSheetError(`Úloha je uložená, blok v kalendári nie: ${slotError.message} Skúste uložiť znova.`);
+          return;
+        }
         setSheet(null); notify("Úloha bola uložená.");
         if (slot) { setAnchor(slot.day); setFocusSlotId(slot.id); }
       } else if (sheet.kind === "edit") {
         const task = data.tasks.find(t => t.id === sheet.taskId); if (!task) return;
         const slot = firstSlot(task.id);
-        const result = await updateTask(s, w, task, slot, draft);
-        setData(d => d ? { ...d, tasks: d.tasks.map(t => t.id === task.id ? result.task : t),
-          slots: [...d.slots.filter(x => x.id !== slot?.id), ...(result.slot ? [result.slot] : [])] } : d);
-        setSheet({ kind: "detail", taskId: task.id }); notify("Zmeny boli uložené.");
+        try {
+          const result = await run(s => updateTask(s, w, task, slot, draft));
+          setData(d => d ? { ...d, tasks: d.tasks.map(t => t.id === task.id ? result.task : t),
+            slots: [...d.slots.filter(x => x.id !== slot?.id), ...(result.slot ? [result.slot] : [])] } : d);
+          setConflict(null); setFormStart(null); setSheet({ kind: "detail", taskId: task.id }); notify("Zmeny boli uložené.");
+        } catch (e) {
+          if (!(e instanceof PlannerError) || e.kind !== "conflict") throw e;
+          // Niekto úlohu medzitým zmenil. Načítať aktuálny stav, rozpracované zmeny ponechať a nič neprepisovať bez voľby.
+          const fresh = await run(s => loadData(s, w));
+          setData(fresh);
+          const latest = fresh.tasks.find(t => t.id === task.id);
+          if (!latest) { setSheet(null); setConflict(null); notify("Úloha už nie je dostupná – medzitým ju niekto odstránil alebo vám zmenil prístup."); return; }
+          const latestSlot = fresh.slots.filter(x => x.taskId === task.id).sort((a, b) => a.day.localeCompare(b.day) || a.startHour - b.startHour)[0];
+          const latestDraft = draftFromTask(latest, latestSlot);
+          if (!canWrite(latest, sessionRef.current?.userId ?? "", fresh.membership.role)) { setSheet({ kind: "detail", taskId: task.id }); setConflict(null); notify("Túto úlohu už nemôžete upravovať."); return; }
+          // Formulár sa prestaví na aktuálnu verziu a doplní do nej iba polia, ktoré som menil ja.
+          const base = editBase ?? latestDraft;
+          const { merged, mineChanged } = mergeDraft(latestDraft, draft, base);
+          setConflict({ taskId: task.id, changed: changedFields(base, latestDraft), mine: mineChanged });
+          setEditBase(latestDraft); setFormStart(merged); setFormKey(k => k + 1);
+        }
       }
     } catch (e) {
-      const msg = handleError(e); setSheetError(msg);
-      if (e instanceof PlannerError && e.kind === "conflict") void reload();
-    } finally { setBusy(false); }
+      setSheetError(handleError(e));
+    } finally { saving.current = false; setBusy(false); }
   }
   async function archive(taskId: number) {
     if (!data) return;
     const task = data.tasks.find(t => t.id === taskId); if (!task) return;
     setBusy(true);
     try {
-      const s = await withSession(); await archiveTask(s, data.membership.workspaceId, task);
+      await run(s => archiveTask(s, data.membership.workspaceId, task));
       setData(d => d ? { ...d, tasks: d.tasks.filter(t => t.id !== taskId), slots: d.slots.filter(x => x.taskId !== taskId) } : d);
       setSheet(null); notify("Úloha bola odstránená z plánu.");
     } catch (e) { setSheetError(handleError(e)); } finally { setBusy(false); }
@@ -211,8 +284,7 @@ export default function PlannerPage() {
     const previous = slot;
     setData(d => d ? { ...d, slots: d.slots.map(x => x.id === slot.id ? { ...x, day, startHour } : x) } : d);
     try {
-      const s = await withSession();
-      const saved = await moveSlot(s, data.membership.workspaceId, slot, day, startHour);
+      const saved = await run(s => moveSlot(s, data.membership.workspaceId, slot, day, startHour));
       setData(d => d ? { ...d, slots: d.slots.map(x => x.id === slot.id ? saved : x) } : d);
       if (isUndo) notify("Presun bol vrátený.");
       else notify(`Presunuté na ${dayLabel(day)} ${timeLabel(startHour)}`, { slotId: slot.id, day: previous.day, startHour: previous.startHour, label: "Späť" });
@@ -396,12 +468,15 @@ export default function PlannerPage() {
       {sheet?.kind === "detail" && sheetTask ? (
         <TaskDetail task={sheetTask} slots={(data?.slots ?? []).filter(s => s.taskId === sheetTask.id)} departments={departments} entities={entities}
           writable={canWrite(sheetTask, userId, role)} isOwnTask={sheetTask.createdBy === userId}
-          onBack={() => setSheet(null)} onEdit={() => { setSheetError(""); setSheet({ kind: "edit", taskId: sheetTask.id }); }} onShowInCalendar={showInCalendar} />
+          onBack={() => setSheet(null)} onEdit={() => openEdit(sheetTask.id)} onShowInCalendar={showInCalendar} />
       ) : null}
       {sheet?.kind === "edit" && sheetTask ? (
-        <TaskForm key={`edit-${sheetTask.id}-${sheetTask.writeVersion}`} mode="edit" initial={draftFromTask(sheetTask, firstSlot(sheetTask.id))} departments={departments} entities={entities}
+        <TaskForm key={`edit-${sheetTask.id}-${formKey}`} mode="edit" initial={editBase ?? draftFromTask(sheetTask, firstSlot(sheetTask.id))} departments={departments} entities={entities}
           canShare={sheetTask.createdBy === userId} busy={busy} error={sheetError} onSave={d => void saveDraft(d)}
-          onClose={() => setSheet({ kind: "detail", taskId: sheetTask.id })} onArchive={() => void archive(sheetTask.id)} />
+          start={formStart ?? undefined}
+          conflict={conflict?.taskId === sheetTask.id ? conflict : null}
+          onTakeLatest={() => { setConflict(null); setSheetError(""); setFormStart(null); setFormKey(k => k + 1); }}
+          onClose={() => { setConflict(null); setSheet({ kind: "detail", taskId: sheetTask.id }); }} onArchive={() => void archive(sheetTask.id)} />
       ) : null}
       {sheet?.kind === "create" ? (
         <TaskForm key="create" mode="create" initial={sheet.draft} departments={departments} entities={entities} canShare busy={busy} error={sheetError}

@@ -71,11 +71,16 @@ export async function signIn(email: string, password: string): Promise<Session> 
   const s = toSession(data); store(s); return s;
 }
 let refreshing: Promise<Session> | null = null;
-export async function freshSession(session: Session): Promise<Session> {
-  if (session.expiresAt * 1000 - Date.now() > 60_000) return session;
+/** Obnoví token, ak vyprší do minúty (alebo vždy pri `force`). Výpadok siete reláciu neruší; zamietnutá obnova áno. */
+export async function freshSession(session: Session, force = false): Promise<Session> {
+  if (!force && session.expiresAt * 1000 - Date.now() > 60_000) return session;
   refreshing ??= call("/auth/v1/token?grant_type=refresh_token", { method: "POST", body: { refresh_token: session.refreshToken } })
     .then(r => { const s = toSession(r.data); store(s); return s; })
-    .catch(e => { store(null); throw e instanceof PlannerError && e.kind !== "network" ? new PlannerError("Relácia vypršala. Prihláste sa znova.", "auth") : e; })
+    .catch(e => {
+      if (e instanceof PlannerError && e.kind === "network") throw e;
+      store(null);
+      throw new PlannerError("Relácia vypršala. Prihláste sa znova.", "auth");
+    })
     .finally(() => { refreshing = null; });
   return refreshing;
 }
@@ -142,7 +147,8 @@ function single<T>(data: Json, map: (r: Record<string, unknown>) => T): T {
   return map(r[0]);
 }
 
-export async function createTask(session: Session, workspaceId: string, d: TaskDraft): Promise<{ task: CloudTask; slot: Slot | null }> {
+/** Vytvorí úlohu a jej blok. Ak sa úloha uloží, ale blok nie, vráti `slotError` (úloha sa nesmie vytvoriť druhýkrát). */
+export async function createTask(session: Session, workspaceId: string, d: TaskDraft): Promise<{ task: CloudTask; slot: Slot | null; slotError?: PlannerError }> {
   const { completed_at, ...body } = taskBody(d);
   const created = single((await call("/rest/v1/tasks", { method: "POST", token: session.accessToken, prefer: "return=representation",
     body: { workspace_id: workspaceId, ...body } })).data, toTask);
@@ -152,9 +158,13 @@ export async function createTask(session: Session, workspaceId: string, d: TaskD
     { method: "PATCH", token: session.accessToken, prefer: "return=representation", body: { completed_at, write_version: created.writeVersion + 1 } })).data, toTask);
   const start = parseTime(d.start);
   if (!d.day || start === null) return { task, slot: null };
-  const slot = single((await call(`/rest/v1/calendar_slots?select=${slotColumns}`, { method: "POST", token: session.accessToken, prefer: "return=representation",
-    body: { workspace_id: workspaceId, task_id: task.id, day: d.day, start_hour: start, duration: d.duration } })).data, toSlot);
-  return { task, slot };
+  try {
+    const slot = single((await call(`/rest/v1/calendar_slots?select=${slotColumns}`, { method: "POST", token: session.accessToken, prefer: "return=representation",
+      body: { workspace_id: workspaceId, task_id: task.id, day: d.day, start_hour: start, duration: d.duration } })).data, toSlot);
+    return { task, slot };
+  } catch (e) {
+    return { task, slot: null, slotError: e instanceof PlannerError ? e : new PlannerError("Blok sa nepodarilo uložiť.") };
+  }
 }
 
 export async function updateTask(session: Session, workspaceId: string, task: CloudTask, slot: Slot | undefined, d: TaskDraft): Promise<{ task: CloudTask; slot: Slot | null }> {
