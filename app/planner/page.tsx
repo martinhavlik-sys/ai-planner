@@ -85,7 +85,15 @@ export default function PlannerPage() {
     return () => { mq.removeEventListener("change", onChange); if (previousTheme) html.setAttribute("data-theme", previousTheme); document.body.classList.remove("lgBody"); };
   }, []);
   const dark = theme === "dark" || (theme === "system" && systemDark);
-  useEffect(() => { document.documentElement.style.colorScheme = dark ? "dark" : "light"; }, [dark]);
+  // Pozadie celej stránky (aj pod výrezom displeja a lištou Safari) v rovnakej farbe ako aplikácia.
+  useEffect(() => {
+    const bg = dark ? "#0c111b" : "#e9eef8";
+    const html = document.documentElement, body = document.body;
+    html.style.colorScheme = dark ? "dark" : "light";
+    html.style.backgroundColor = bg; body.style.backgroundColor = bg; body.style.margin = "0";
+    document.querySelectorAll('meta[name="theme-color"]').forEach(m => m.setAttribute("content", bg));
+    return () => { html.style.backgroundColor = ""; body.style.backgroundColor = ""; };
+  }, [dark]);
 
   const notify = useCallback((text: string, undo?: Undo) => {
     setToast({ text, undo });
@@ -350,7 +358,7 @@ export default function PlannerPage() {
   );
 
   return (
-    <div className="lgApp" data-mode={themeAttr} style={iosBrowser ? { ["--lg-browser-bar" as string]: "58px" } : undefined}>
+    <div className="lgApp" data-mode={themeAttr}>
       <header className="lgTop glass">
         <div className="lgBrand">
           <span className="lgLogo" aria-hidden="true">AP</span>
