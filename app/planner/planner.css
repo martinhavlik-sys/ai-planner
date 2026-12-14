@@ -13,8 +13,11 @@
     radial-gradient(900px 600px at 110% 10%, var(--bg-c), transparent 55%),
     linear-gradient(180deg, var(--bg-a), #eef2f7);
   background-attachment: fixed;
-  padding-bottom: calc(84px + env(safe-area-inset-bottom));
-  -webkit-font-smoothing: antialiased;
+  padding-bottom: calc(84px + env(safe-area-inset-bottom) + var(--lg-browser-bar));
+  -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%; text-size-adjust: 100%;
+  overflow-x: clip;
+  /* výška plávajúcej lišty Safari na iPhone (mimo aplikácie na ploche); nastavuje page.tsx */
+  --lg-browser-bar: 0px;
 }
 .lgApp[data-mode="dark"] {
   --bg-a: #0c111b; --bg-b: #1b1730; --bg-c: #0f2426;
@@ -234,7 +237,7 @@
 
 /* Spodná lišta (mobil) a oznámenia */
 .lgBottomBar { display: none; }
-.lgToast { position: fixed; z-index: 60; left: 50%; transform: translateX(-50%); bottom: calc(96px + env(safe-area-inset-bottom)); display: flex; gap: 14px; align-items: center; padding: 10px 16px; background: var(--glass-strong); max-width: calc(100% - 24px); }
+.lgToast { position: fixed; z-index: 60; left: 50%; transform: translateX(-50%); bottom: calc(96px + env(safe-area-inset-bottom) + var(--lg-browser-bar)); display: flex; gap: 14px; align-items: center; padding: 10px 16px; background: var(--glass-strong); max-width: calc(100% - 24px); }
 .lgDesktopOnly { display: inline-flex; }
 
 @media (min-width: 721px) {
@@ -246,11 +249,11 @@
   .lgTop { top: 0; margin: 0; border-radius: 0 0 var(--radius) var(--radius); padding-top: calc(10px + env(safe-area-inset-top)); }
   .lgMain { padding: 10px; }
   .lgBottomBar {
-    position: fixed; z-index: 30; left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); display: grid; grid-auto-flow: column; grid-auto-columns: 1fr;
+    position: fixed; z-index: 30; left: calc(10px + env(safe-area-inset-left)); right: calc(10px + env(safe-area-inset-right)); bottom: calc(10px + env(safe-area-inset-bottom) + var(--lg-browser-bar)); display: grid; grid-auto-flow: column; grid-auto-columns: 1fr;
     align-items: center; padding: 6px; border-radius: 26px; background: var(--glass);
   }
   .lgBottomBar button { border: 0; background: none; display: grid; justify-items: center; gap: 2px; padding: 6px; border-radius: 18px; font-size: 12px; font-weight: 600; color: var(--muted); cursor: pointer; min-height: 50px; }
-  .lgBottomBar button span { font-size: 19px; line-height: 1; }
+  .lgBottomBar button svg { display: block; }
   .lgBottomBar button[aria-pressed="true"] { color: var(--accent); background: var(--glass-strong); }
   .lgBottomBar .lgFab { justify-self: center; width: 54px; height: 54px; min-height: 0; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-size: 28px; font-weight: 400; box-shadow: 0 8px 20px -6px var(--accent); }
   .lgCalScroll { max-height: calc(100dvh - 290px - env(safe-area-inset-bottom)); }
@@ -273,3 +276,9 @@
   .lgFacts dd { margin-bottom: 6px; }
   .lgMonth { left: 0; right: auto; width: 100%; }
 }
+
+/* iPhone: písmo polí aspoň 16 px, inak Safari pri ťuknutí stránku priblíži a ostane posunutá. */
+@media (max-width: 720px), (pointer: coarse) {
+  .lgApp input:not([type="checkbox"]), .lgApp select, .lgApp textarea { font-size: 16px; }
+}
+.lgInstallHint { margin: 0; font-size: 13px; color: var(--muted); }

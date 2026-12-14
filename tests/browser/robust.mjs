@@ -7,7 +7,7 @@ const clickText = (sel, t) => page.evaluate((sel, t) => { const b = [...document
 const posts = p => ev(p => window.__mockLog.filter(x => x.startsWith('POST ' + p)).length, p);
 async function login(who, tz) {
   await page.setViewport({ width: 1360, height: 860 }); if (tz) await page.emulateTimezone(tz);
-  await page.goto('http://127.0.0.1:8765/index.html'); await ev(() => { sessionStorage.clear(); localStorage.clear(); }); await page.goto('http://127.0.0.1:8765/index.html');
+  await page.goto('http://127.0.0.1:8766/index.html'); await ev(() => { sessionStorage.clear(); localStorage.clear(); }); await page.goto('http://127.0.0.1:8766/index.html');
   await page.waitForSelector('input[name=email]'); await page.type('input[name=email]', `planner-${who}@example.invalid`); await page.type('input[name=password]', 'x');
   await page.click('button.isPrimary'); await page.waitForSelector('.lgMain'); await wait(700);
 }

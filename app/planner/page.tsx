@@ -37,6 +37,7 @@ export default function PlannerPage() {
   const [toast, setToast] = useState<{ text: string; undo?: Undo } | null>(null);
   const [theme, setTheme] = useState<Theme>("system");
   const [systemDark, setSystemDark] = useState(false);
+  const [iosBrowser, setIosBrowser] = useState(false);
   const [screen, setScreen] = useState<Screen>("Plocha");
   const [view, setView] = useState<DefaultView>("Kalendar");
   const [defaultView, setDefaultView] = useState<DefaultView>("Kalendar");
@@ -72,6 +73,10 @@ export default function PlannerPage() {
     const onChange = (e: MediaQueryListEvent) => setSystemDark(e.matches);
     mq.addEventListener("change", onChange);
     if (window.matchMedia("(max-width: 720px)").matches) setRange("1");
+    // iPhone/iPad v Safari (nie z plochy): spodná lišta musí byť nad plávajúcou lištou prehliadača.
+    const ios = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    const standalone = (navigator as Navigator & { standalone?: boolean }).standalone === true || window.matchMedia("(display-mode: standalone)").matches;
+    setIosBrowser(ios && !standalone);
     // Planner má vlastný vzhľad; tému lokálnej aplikácie (html[data-theme]) dočasne vypne.
     const html = document.documentElement, previousTheme = html.getAttribute("data-theme");
     html.removeAttribute("data-theme"); document.body.classList.add("lgBody");
@@ -339,7 +344,7 @@ export default function PlannerPage() {
   const unplanned = visibleTasks.filter(t => !(data?.slots ?? []).some(s => s.taskId === t.id));
 
   return (
-    <div className="lgApp" data-mode={themeAttr}>
+    <div className="lgApp" data-mode={themeAttr} style={iosBrowser ? { ["--lg-browser-bar" as string]: "58px" } : undefined}>
       <header className="lgTop glass">
         <div className="lgBrand">
           <span className="lgLogo" aria-hidden="true">AP</span>
@@ -371,6 +376,7 @@ export default function PlannerPage() {
                   </select>
                 </>) : null}
                 {role === "owner" || role === "admin" ? <p className="lgHint">Správa členov a rolí zatiaľ prebieha iba v testovacej databáze.</p> : null}
+                {iosBrowser ? <p className="lgInstallHint">Tip pre iPhone: Zdieľať → Pridať na plochu. Planner sa potom otvorí na celú obrazovku, bez lišty Safari.</p> : null}
                 <button type="button" className="lgPill" onClick={() => { setMenuOpen(false); void reload(); }}>Obnoviť údaje</button>
                 <button type="button" className="lgPill isDanger" onClick={() => void logout()}>Odhlásiť sa</button>
               </div>
@@ -453,8 +459,8 @@ export default function PlannerPage() {
       </main>
 
       <nav className="lgBottomBar glass" aria-label="Mobilná navigácia">
-        {!isAnalyst ? <button type="button" aria-pressed={screen === "Plocha"} onClick={() => { setScreen("Plocha"); setView(defaultView); }}><span aria-hidden="true">▦</span>Plocha</button> : null}
-        <button type="button" aria-pressed={screen === "Report"} onClick={() => setScreen("Report")}><span aria-hidden="true">◔</span>Report</button>
+        {!isAnalyst ? <button type="button" aria-pressed={screen === "Plocha"} onClick={() => { setScreen("Plocha"); setView(defaultView); }}><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><rect x="3" y="5" width="18" height="16" rx="3" /><path d="M3 10h18M8 3v4M16 3v4" /></svg>Plocha</button> : null}
+        <button type="button" aria-pressed={screen === "Report"} onClick={() => setScreen("Report")}><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M12 3a9 9 0 1 0 9 9h-9z" /><path d="M15 3.5A9 9 0 0 1 20.5 9H15z" /></svg>Report</button>
         {canCreate(role) ? <button type="button" className="lgFab" aria-label="Nová úloha" onClick={() => openCreate()}>+</button> : null}
       </nav>
 

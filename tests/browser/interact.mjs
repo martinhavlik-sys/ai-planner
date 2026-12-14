@@ -6,7 +6,7 @@ const log = () => page.evaluate(() => window.__mockLog.slice());
 const text = () => page.evaluate(() => document.body.innerText);
 async function login(who, mobile = false) {
   await page.setViewport(mobile ? { width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 1 } : { width: 1360, height: 860 });
-  await page.goto('http://127.0.0.1:8765/index.html'); await page.evaluate(() => sessionStorage.clear()); await page.goto('http://127.0.0.1:8765/index.html');
+  await page.goto('http://127.0.0.1:8766/index.html'); await page.evaluate(() => sessionStorage.clear()); await page.goto('http://127.0.0.1:8766/index.html');
   await page.waitForSelector('input[name=email]'); await page.type('input[name=email]', `planner-${who}@example.invalid`); await page.type('input[name=password]', 'x');
   await page.click('button.isPrimary'); await page.waitForSelector('.lgMain'); await wait(700);
 }
