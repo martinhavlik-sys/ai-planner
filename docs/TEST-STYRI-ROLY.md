@@ -35,3 +35,24 @@ Samostatný priestor „TEST · štyri roly (syntetické)“; oddelenia HR (žlt
 - Pilotný zápisový kód (`app/cloud-task-write.ts`) počíta s nepoužitou „Z1 bránou“ (`create_request_id`); s touto migráciou nie je kompatibilný a v novom builde ho treba nahradiť.
 - Neoverené: expirácia relácie, časové zóny, hromadný presun + undo, Google kalendár, iPhone Safari (spodná lišta, dlhé podržanie, tmavá téma).
 - Plánované hodiny = súčet blokov kalendára; skutočne odpracovaný čas sa neeviduje.
+
+## Cloudový Planner v UI (2026-12-14, popoludnie)
+
+**TEST URL:** https://ai-planner-claude-test.martin-havlik.workers.dev/planner/
+Samostatný Cloudflare worker `ai-planner-claude-test`, produkčná vetva `claude/test-styri-roly`; build príkaz povoľuje iba túto vetvu,
+deploy ide výslovne `--name ai-planner-claude-test`. Pôvodný worker `ai-planner-cloudflare-test` a pilotná vetva nezmenené.
+Kontroly: GitHub Actions `Claude branch checks` (testy, typecheck, build) + Workers Builds.
+
+Klikací test v živej aplikácii nad `ai-planner-test`:
+- **A**: presun bloku myšou (iný deň/čas, trvanie bez zmeny, toast so Späť), po obnovení stránky zmena zostala; klik do voľného slotu
+  predvyplnil dátum/čas/30 min a uložil úlohu; „Späť bez uloženia“ ponúkol Pokračovať v úprave / Zahodiť zmeny a nič nezapísal; Report 8 h / 8 úloh s agendou a grafom.
+- **B**: iba vlastné 3 úlohy, 2 entity; vlastný predvolený pohľad (Tabuľka) po obnovení; presun vlastného bloku a Späť; report iba vlastný rozsah (3 h).
+- **C**: vlastná + zdieľaná úloha (označená iba na čítanie); zdieľaný blok sa nedá potiahnuť (žiadna požiadavka); detail bez Upraviť.
+- **D**: iba Report so súhrnmi po oddeleniach (8 h), žiadna Plocha, +, bloky ani názvy úloh.
+- Odhlásenie vráti prihlasovací formulár.
+
+Lokálne (headless Chrome, podvrhnuté API): 22/22 interakcií vrátane dotyku (dlhé podržanie + ťahanie presunie, obyčajný swipe nie).
+Oprava po teste: ťahanie myšou začne až po pohybe > 8 px a podržaní > 150 ms (náhodný pohyb pri kliknutí blok neposunie).
+
+Zatiaľ neoverené: iPhone Safari na skutočnom zariadení, expirácia relácie po hodine, hromadný presun, fixné stretnutia (v DB nie je príznak),
+odkazy na e-mail/Basecamp v úlohe (v DB nie je stĺpec), správa členov a rolí v UI.

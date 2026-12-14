@@ -78,7 +78,8 @@ export default function CalendarView(p: Props) {
     const d = dragRef.current; if (!d || d.pointerId !== e.pointerId) return;
     const moved = Math.hypot(e.clientX - d.x, e.clientY - d.y);
     if (!d.active) {
-      if (d.pointerType === "mouse" && moved > 5 && p.canMove(d.task)) activate({ ...d, target: targetAt(e.clientX, e.clientY, d) });
+      // Myš: ťahanie až po zreteľnom pohybe a krátkom podržaní, aby obyčajný klik blok neposunul.
+      if (d.pointerType === "mouse" && moved > 8 && Date.now() - d.startedAt > 150 && p.canMove(d.task)) activate({ ...d, target: targetAt(e.clientX, e.clientY, d) });
       else if (d.pointerType !== "mouse" && moved > 10) { clearLong(); update(null); }   // obyčajný swipe posúva stránku
       return;
     }
@@ -94,7 +95,7 @@ export default function CalendarView(p: Props) {
       if (d.target && (d.target.day !== d.slot.day || d.target.start !== d.slot.startHour)) p.onMove(d.slot, d.target.day, d.target.start);
       return;
     }
-    if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 10) p.onOpen(d.task);
+    if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 12) p.onOpen(d.task);
   }
   function onBlockCancel() { clearLong(); update(null); }
   function onColumnClick(e: ReactMouseEvent<HTMLDivElement>, day: string) {
